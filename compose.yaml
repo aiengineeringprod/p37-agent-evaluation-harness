@@ -1,0 +1,84 @@
+name: p37-agent-evaluation-harness
+services:
+  db:
+    image: p37-agent-evaluation-harness-db:local
+    build:
+      context: ./deploy
+      dockerfile: Dockerfile.db
+    environment:
+      POSTGRES_DB: p37
+      POSTGRES_USER: p37
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p37 -d p37"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://p37:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/p37
+      AUTH_KEYS: '{"${P37_API_KEY:?Set P37_API_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-engineer","role":"engineer"},"${P37_OPERATOR_KEY:?Set P37_OPERATOR_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-operator","role":"operator"},"${P37_VIEWER_KEY:?Set P37_VIEWER_KEY in .env}":{"tenant_id":"learning-lab","caller_id":"local-viewer","role":"viewer"}}'
+      MAX_CONCURRENT_RUNS: ${MAX_CONCURRENT_RUNS:-4}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-fixture}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://tracing:4318
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  ui:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:5237:8080"
+    environment:
+      BACKEND_UPSTREAM: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  tracing:
+    image: jaegertracing/all-in-one:1.64.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16637:16686"
+    restart: unless-stopped
+  ui-tests:
+    build:
+      context: ./frontend
+      target: test
+    profiles: [test]
+  tests:
+    build:
+      context: ./backend
+      target: test
+    profiles: [test]
+    environment:
+      TEST_DATABASE_URL: postgresql+asyncpg://p37:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@test-db:5432/p37_test
+    depends_on:
+      test-db:
+        condition: service_healthy
+  test-db:
+    image: postgres:16-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_DB: p37_test
+      POSTGRES_USER: p37
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U p37 -d p37_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+volumes:
+  postgres-data:
