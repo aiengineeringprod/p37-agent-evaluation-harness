@@ -1,5 +1,28 @@
 # Verification
 
+## Current fixture container release (2026-12-06)
+
+The isolated Compose runner passed configuration, image builds, service readiness,
+HTTP/OpenAPI/Swagger smoke checks, **129 backend, 20 frontend and 4 browser tests**,
+with no skips and successful owned-stack cleanup. Six working README-linked
+captures were refreshed. The mandatory screenshot scenario checks stable-build
+Pass, candidate Fail, trajectory/report content, live code/API pages and grading
+of at least seven questions. The runner selects an engineer process credential.
+
+Evidence: [`results.json`](../../../quality/ci-checks/p37-browser-release/results.json).
+Repeat from the project root:
+
+```bash
+python3 .github/scripts/compose_ci.py --project-id p37 --browser
+```
+
+This is source-fingerprinted fixture worktree evidence using temporary credentials
+and databases, not clean-checkout reproduction, hosted Actions, live Azure,
+independent evaluation acceptance or a production quality/performance claim.
+Existing databases were preserved.
+
+## Historical native verification
+
 Environment: macOS (Darwin 27), native Python 3.14 venv and Node 26 kept in the scratchpad, native
 PostgreSQL 17.11 on a local cluster listening on 127.0.0.1:55461, Playwright 1.65.2 with the cached Chromium.
 

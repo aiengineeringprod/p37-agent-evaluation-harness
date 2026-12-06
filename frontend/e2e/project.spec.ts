@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-// Needs a running stack (UI + API) and a local engineer key. Set P37_API_KEY from the local .env.
+// Needs a running stack and an engineer process credential.
 const apiKey = process.env.P37_API_KEY || "";
-test.skip(!apiKey, "P37_API_KEY is not set; end-to-end checks were not run");
+test.beforeAll(() => {
+  if (!apiKey) throw new Error("P37_API_KEY is required for engineer browser scenarios");
+});
 
 async function connect(page: import("@playwright/test").Page, key: string) {
   await page.goto("/");
@@ -27,7 +29,7 @@ test("a stable run passes and a regressed run fails with per-grader scores", asy
   await connect(page, apiKey);
   await page.getByRole("radio", { name: /Stable build/ }).click();
   await page.getByRole("button", { name: "Run evaluation" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /^Pass$|^Fail$/ }).first()).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("status").filter({ hasText: /^Pass$/ }).first()).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("list", { name: "Scenario results" }).getByRole("listitem")).toHaveCount(26, { timeout: 30000 });
 
   await page.getByRole("radio", { name: /Candidate/ }).click();
